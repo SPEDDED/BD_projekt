@@ -1,0 +1,86 @@
+solid czesc_3_v3.stl
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 0
+      vertex 15 8 0
+      vertex 15 0 0
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 0
+      vertex 0 8 0
+      vertex 15 8 0
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 6
+      vertex 15 0 6
+      vertex 15 8 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 6
+      vertex 15 8 6
+      vertex 0 8 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 0
+      vertex 15 0 0
+      vertex 15 0 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 0 0
+      vertex 15 0 6
+      vertex 0 0 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 15 0 0
+      vertex 15 8 0
+      vertex 15 8 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 15 0 0
+      vertex 15 8 6
+      vertex 15 0 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 15 8 0
+      vertex 0 8 0
+      vertex 0 8 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 15 8 0
+      vertex 0 8 6
+      vertex 15 8 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 8 0
+      vertex 0 0 0
+      vertex 0 0 6
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 0 8 0
+      vertex 0 0 6
+      vertex 0 8 6
+    endloop
+  endfacet
+endsolid czesc_3_v3.stl

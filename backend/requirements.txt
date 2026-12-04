@@ -1,0 +1,18 @@
+# Biblioteki backendu (instalacja: pip install -r requirements.txt)
+fastapi==0.165.1          # framework do budowy API + automatyczny Swagger
+uvicorn[standard]==0.54.0 # serwer uruchamiający aplikację
+pymysql==1.2.4            # połączenie z MySQL
+python-dotenv==1.2.3      # wczytywanie ustawień z pliku .env
+python-multipart==0.0.32  # formularze i przesyłanie plików
+bcrypt==5.1.0             # skróty haseł
+pyjwt==2.15.0             # tokeny logowania
+
+# Biblioteki używane przez FastAPI - wersje sprawdzone razem z powyższymi
+starlette==1.7.0
+pydantic==2.14.4
+anyio==4.15.1
+opentelemetry-api==1.45.0
+
+# Tylko do testów automatycznych
+pytest==9.1.1
+httpx2==2.13.1
