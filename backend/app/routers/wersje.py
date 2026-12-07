@@ -1,17 +1,4 @@
-"""
-Wersje plików modeli.
-
-| Metoda | Adres                          | Kto                         | Co robi                                   |
-|--------|--------------------------------|-----------------------------|-------------------------------------------|
-| GET    | /czesci/{id}/wersje            | zalogowany                  | historia wersji części                    |
-| POST   | /czesci/{id}/wersje            | projektant                  | nowa wersja (PROCEDURA + TRANSAKCJA, operacja 3) |
-| GET    | /czesci/{id}/plik              | zalogowany                  | pobranie pliku aktualnej wersji           |
-| GET    | /wersje/{id}/plik              | zalogowany                  | pobranie pliku wybranej wersji            |
-| POST   | /wersje/{id}/weryfikacja       | operator druku, projektant  | oznaczenie wersji jako sprawdzonej        |
-
-Pliki modeli są wydawane wyłącznie zalogowanym pracownikom - klient firmy
-nie ma konta, więc nie może ich pobrać (a serwer działa tylko w sieci firmy).
-"""
+"""Wersje plików modeli: historia, nowe wersje, pobieranie, weryfikacja."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -46,27 +33,19 @@ def historia_wersji(czesc_id: int, db=Depends(baza), _uzytkownik=Depends(aktualn
     )
 
 
-# ===========================================================================
-#  OPERACJA 3: nowa wersja pliku - procedura dodaj_wersje_pliku
-# ===========================================================================
-
 @router.post("/czesci/{czesc_id}/wersje", status_code=201,
-             summary="Dodanie nowej wersji pliku (operacja 3, procedura)")
+             summary="Dodanie nowej wersji pliku")
 def dodaj_wersje(
     czesc_id: int,
     plik: UploadFile = File(..., description="Plik modelu STL lub 3MF, maks. 100 MB"),
-    komentarz: Optional[str] = Form(None, max_length=500, description="Co się zmieniło w tej wersji",
+    komentarz: Optional[str] = Form(None, max_length=500, description="Opis zmian w wersji",
                                     examples=["Poprawione mocowanie"]),
     db=Depends(baza),
     uzytkownik=Depends(wymagaj_roli(PROJEKTANT)),
 ):
     """
-    1. Zapisuje plik na dysku serwera.
-    2. Wywołuje procedurę **dodaj_wersje_pliku**, która w jednej transakcji
-       zdejmuje oznaczenie "aktualna" ze starej wersji i dodaje nową
-       (numer o 1 większy) jako aktualną.
-    3. Jeśli procedura zgłosi błąd, plik jest usuwany z dysku, a stara
-       wersja zostaje aktualna (procedura sama robi ROLLBACK).
+    Nowa wersja (kolejny numer) staje się aktualną, poprzednia przechodzi do historii.
+    Przy błędzie zapisany plik jest usuwany, a aktualna wersja się nie zmienia.
     """
     aktywny_lub_blad(db, "czesc", czesc_id, "część")
     sciezka, format_pliku = zapisz_plik_modelu(plik, czesc_id)
@@ -88,10 +67,6 @@ def dodaj_wersje(
         (czesc_id,),
     )
 
-
-# ===========================================================================
-#  Pobieranie plików
-# ===========================================================================
 
 def _wydaj_plik(wersja: dict) -> FileResponse:
     return FileResponse(
@@ -127,10 +102,6 @@ def pobierz_plik_wersji(wersja_id: int, db=Depends(baza), _uzytkownik=Depends(ak
     return _wydaj_plik(wersja)
 
 
-# ===========================================================================
-#  Weryfikacja wersji (powiązanie jeden do jednego)
-# ===========================================================================
-
 @router.post("/wersje/{wersja_id}/weryfikacja", status_code=201,
              summary="Oznaczenie wersji jako sprawdzonej")
 def zweryfikuj_wersje(
@@ -139,12 +110,7 @@ def zweryfikuj_wersje(
     db=Depends(baza),
     uzytkownik=Depends(wymagaj_roli(OPERATOR, PROJEKTANT)),
 ):
-    """
-    Wersję można oznaczyć jako sprawdzoną tylko wtedy, gdy:
-    - istnieje i jest aktywna,
-    - nie była wcześniej zweryfikowana (jedna wersja = najwyżej jedna weryfikacja),
-    - ma co najmniej jeden **udany** wydruk.
-    """
+    """Wymaga aktywnej, niezweryfikowanej wersji z co najmniej jednym udanym wydrukiem."""
     aktywny_lub_blad(db, "wersja_pliku", wersja_id, "wersja pliku")
     if jeden(db, "SELECT id FROM weryfikacja_wersji WHERE wersja_pliku_id = %s", (wersja_id,)):
         raise HTTPException(status_code=409, detail="Ta wersja pliku została już zweryfikowana.")

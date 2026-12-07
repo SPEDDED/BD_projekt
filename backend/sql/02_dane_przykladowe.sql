@@ -1,35 +1,22 @@
--- ============================================================================
---  Katalog modeli 3D części samochodowych - przykładowe dane
---  Uruchamiać PO skrypcie 01_struktura.sql (który tworzy pustą bazę).
---  Dane są zmyślone i służą do sprawdzania zapytań.
---
---  Konta testowe - wszystkie mają hasło:  haslo123
---    jkowalski    Projektant
---    anowak       Operator druku
---    pwisniewski  Operator druku
---    mzielinska   Administrator
--- ============================================================================
+-- Dane przykładowe (po 01_struktura.sql). Hasło wszystkich kont: haslo123
 
 USE katalog_modeli_3d;
 
--- ----------------------------------------------------------------------------
---  Użytkownicy
--- ----------------------------------------------------------------------------
+-- Użytkownicy ----------------------------------------------------------------
+
 INSERT INTO rola (id, nazwa) VALUES
   (1, 'Operator druku'),
   (2, 'Projektant'),
   (3, 'Administrator');
 
--- Hasła: zapisany jest skrót bcrypt hasła "haslo123", a nie samo hasło.
 INSERT INTO uzytkownik (id, login, haslo, imie, nazwisko, email, rola_id) VALUES
   (1, 'jkowalski',   '$2b$12$VEpCdS0dSm2h9EGYxLUn4OqBOn8/9KDQoq4ObRKmvojh3GhyGxaYO', 'Jan',   'Kowalski',   'jan.kowalski@firma.pl',   2),
   (2, 'anowak',      '$2b$12$o5RFKBh2e585ftkWPlLDDu1EoaCL1wxxxOBIcyJKrjuElTJbQXXCi', 'Anna',  'Nowak',      'anna.nowak@firma.pl',     1),
   (3, 'pwisniewski', '$2b$12$bLRXKiaqaNL9rKXh.Dpkuu3z.lEIDeiI8jucCYqPqg4HK3juJ0EWK', 'Piotr', 'Wiśniewski', NULL,                      1),
   (4, 'mzielinska',  '$2b$12$yZtn5I6eKmy/QDKqrV7BGew9558jxWiMPugpFvmmpcNGT4djJ4MJC', 'Maria', 'Zielińska',  'maria.zielinska@firma.pl', 3);
 
--- ----------------------------------------------------------------------------
---  Dane słownikowe
--- ----------------------------------------------------------------------------
+-- Słowniki -------------------------------------------------------------------
+
 INSERT INTO kategoria (id, nazwa, opis) VALUES
   (1, 'Wnętrze',   'Elementy wyposażenia kabiny'),
   (2, 'Mocowania', 'Klipsy, zaczepy i spinki'),
@@ -48,9 +35,8 @@ INSERT INTO drukarka (id, nazwa, model_urzadzenia) VALUES
   (2, 'Drukarka 2', 'Bambu Lab P1S'),
   (3, 'Drukarka 3', 'Qidi X-Plus 3');
 
--- ----------------------------------------------------------------------------
---  Pojazdy
--- ----------------------------------------------------------------------------
+-- Pojazdy --------------------------------------------------------------------
+
 INSERT INTO marka (id, nazwa) VALUES
   (1, 'Volkswagen'),
   (2, 'Skoda'),
@@ -73,9 +59,8 @@ INSERT INTO generacja (id, model_pojazdu_id, oznaczenie, rok_od, rok_do) VALUES
   (6, 5, 'E90',  2005, 2012),
   (7, 1, 'VIII', 2019, NULL);
 
--- ----------------------------------------------------------------------------
---  Katalog części
--- ----------------------------------------------------------------------------
+-- Katalog --------------------------------------------------------------------
+
 INSERT INTO czesc (id, nazwa, opis, kategoria_id, autor_id) VALUES
   (1,  'Klips tapicerki drzwi',             'Klips mocujący boczek drzwi',          2, 1),
   (2,  'Zaślepka haka holowniczego',        'Zaślepka w zderzaku tylnym',           3, 1),
@@ -88,7 +73,6 @@ INSERT INTO czesc (id, nazwa, opis, kategoria_id, autor_id) VALUES
   (9,  'Klips listwy progowej',             'Klips mocujący listwę progu',          5, 1),
   (10, 'Zaślepka czujnika parkowania',      'Zaślepka otworu po czujniku',          3, 1);
 
--- Wersje plików; w każdej części dokładnie jedna wersja ma czy_aktualna = TRUE
 INSERT INTO wersja_pliku (id, czesc_id, numer_wersji, sciezka_pliku, format_pliku, komentarz, autor_id, czy_aktualna) VALUES
   (1,  1,  1, 'czesc_1/v1.stl',  'STL', 'Pierwsza wersja',            1, FALSE),
   (2,  1,  2, 'czesc_1/v2.stl',  'STL', 'Pogrubiony zatrzask',        1, TRUE),
@@ -106,10 +90,9 @@ INSERT INTO wersja_pliku (id, czesc_id, numer_wersji, sciezka_pliku, format_plik
   (14, 9,  1, 'czesc_9/v1.stl',  'STL', 'Pierwsza wersja',            1, TRUE),
   (15, 10, 1, 'czesc_10/v1.stl', 'STL', 'Pierwsza wersja',            1, TRUE);
 
--- Do jakich generacji pasują części (powiązanie wiele do wielu)
 INSERT INTO czesc_generacja (czesc_id, generacja_id) VALUES
-  (1, 1), (1, 2), (1, 3), (1, 4),   -- klips: Golf V, Golf VI, Passat B6, Octavia II
-  (2, 1), (2, 2),                   -- zaślepka haka: Golf V, Golf VI
+  (1, 1), (1, 2), (1, 3), (1, 4),
+  (2, 1), (2, 2),
   (3, 1),
   (4, 1), (4, 4),
   (5, 3),
@@ -119,7 +102,6 @@ INSERT INTO czesc_generacja (czesc_id, generacja_id) VALUES
   (9, 6),
   (10, 7);
 
--- Zalecane ustawienia druku (część + materiał)
 INSERT INTO profil_druku (czesc_id, material_id, temp_dyszy, temp_stolu, wysokosc_warstwy, wypelnienie, nawiew, uwagi) VALUES
   (1,  2, 240,  80, 0.20,  40,  50, 'Drukować zatrzaskiem do góry'),
   (1,  3, 255, 100, 0.20,  40,  20, 'Do aut parkowanych na słońcu'),
@@ -135,9 +117,8 @@ INSERT INTO profil_druku (czesc_id, material_id, temp_dyszy, temp_stolu, wysokos
   (9,  3, 255, 100, 0.20, 100,  20, NULL),
   (10, 3, 255, 100, 0.16,  60,  20, NULL);
 
--- ----------------------------------------------------------------------------
---  Wydruki
--- ----------------------------------------------------------------------------
+-- Wydruki --------------------------------------------------------------------
+
 INSERT INTO wydruk (id, wersja_pliku_id, material_id, drukarka_id, operator_id, data_wydruku, wynik, uwagi) VALUES
   (1,  1,  2, 1, 2, '2026-09-02 10:00', 'nieudany', 'Pękający zatrzask'),
   (2,  2,  2, 1, 2, '2026-09-03 09:30', 'udany',    NULL),
@@ -172,7 +153,6 @@ INSERT INTO wydruk (id, wersja_pliku_id, material_id, drukarka_id, operator_id, 
   (31, 7,  1, 3, 3, '2026-10-15 10:00', 'udany',    NULL),
   (32, 14, 2, 1, 2, '2026-10-24 10:00', 'udany',    NULL);
 
--- Wersje sprawdzone wydrukiem testowym (każda ma co najmniej jeden udany wydruk)
 INSERT INTO weryfikacja_wersji (wersja_pliku_id, zweryfikowal_id, data_weryfikacji, uwagi) VALUES
   (2,  1, '2026-09-03 12:00', 'Pasuje bez poprawek'),
   (3,  1, '2026-09-05 16:00', NULL),

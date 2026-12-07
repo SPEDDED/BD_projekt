@@ -1,11 +1,4 @@
-"""
-Punkt startowy backendu.
-
-Uruchomienie (w katalogu backend):
-    uvicorn app.main:app --reload
-
-Dokumentacja Swagger:  http://127.0.0.1:8000/docs
-"""
+"""Aplikacja FastAPI: konfiguracja, obsługa błędów, rejestracja routerów."""
 import logging
 
 import pymysql
@@ -23,22 +16,16 @@ from app.walidacja import obsluz_blad_walidacji
 log = logging.getLogger("katalog")
 
 OPIS = """
-Backend katalogu modeli 3D części samochodowych dla firmy zajmującej się drukiem 3D.
+Katalog modeli 3D części samochodowych: części, wersje plików, dopasowanie do pojazdów,
+zalecenia druku i rejestr wydruków. Dostęp wyłącznie dla zalogowanych pracowników.
 
-**Jak testować w Swaggerze**
-1. Kliknij **Authorize** (kłódka w prawym górnym rogu).
-2. Wpisz login i hasło jednego z kont testowych i kliknij *Authorize*.
-3. Rozwiń dowolną operację -> *Try it out* -> *Execute*.
+**Konta testowe** (dane przykładowe)
 
 | Login | Rola | Hasło |
 |---|---|---|
 | anowak | Operator druku | haslo123 |
 | jkowalski | Projektant | haslo123 |
 | mzielinska | Administrator | haslo123 |
-
-**Operacje z etapu 2:**
-operacja 1 = `GET /czesci`, operacja 2 = `GET /raporty/wydruki`,
-operacja 3 = `POST /czesci/{czesc_id}/wersje`.
 """
 
 TAGI = [
@@ -59,13 +46,12 @@ app = FastAPI(
     description=OPIS,
     openapi_tags=TAGI,
     swagger_ui_parameters={
-        "persistAuthorization": True,   # token nie znika po odświeżeniu strony
-        "docExpansion": "none",         # operacje zwinięte - lepszy przegląd
+        "persistAuthorization": True,
+        "docExpansion": "none",
         "defaultModelsExpandDepth": 0,
     },
 )
 
-# Frontend (etap 4) będzie działał pod innym adresem - pozwalamy mu łączyć się z API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
@@ -74,10 +60,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-# ---------------------------------------------------------------------------
-#  Obsługa błędów - zawsze odpowiedź JSON z polem "detail" po polsku
-# ---------------------------------------------------------------------------
 
 app.add_exception_handler(RequestValidationError, obsluz_blad_walidacji)
 
@@ -89,12 +71,6 @@ async def obsluz_blad_bazy(request: Request, blad: pymysql.MySQLError) -> JSONRe
         log.error("Błąd bazy przy %s %s: %s", request.method, request.url.path, blad)
     return JSONResponse(status_code=status, content={"detail": komunikat})
 
-
-# ---------------------------------------------------------------------------
-#  Adresy
-# ---------------------------------------------------------------------------
-
-# Błędy wspólne dla wszystkich adresów wymagających zalogowania (opis w Swaggerze)
 BLEDY_WSPOLNE = {
     401: {"model": Blad, "description": "Brak tokenu, zły token albo nieaktywne konto"},
     403: {"model": Blad, "description": "Rola użytkownika nie ma dostępu do tej operacji"},
@@ -108,11 +84,11 @@ for router in (czesci.router, wersje.router, wydruki.router, raporty.router, slo
     app.include_router(router, responses=BLEDY_WSPOLNE)
 
 
-# W dokumentacji pokazujemy nasz (polski) format błędu walidacji 422
 _domyslne_openapi = app.openapi
 
 
 def openapi_z_polskimi_bledami():
+    """Schemat OpenAPI z własnym formatem odpowiedzi 422."""
     if app.openapi_schema:
         return app.openapi_schema
     schemat = _domyslne_openapi()

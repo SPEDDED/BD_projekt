@@ -1,13 +1,4 @@
-"""
-Wspólne ustawienia testów.
-
-Testy działają na OSOBNEJ bazie "katalog_modeli_3d_testy" i w osobnym
-katalogu plików, więc nie ruszają danych używanych do prezentacji.
-Przed każdym testem baza jest tworzona od nowa z danymi przykładowymi.
-
-Uruchomienie (w katalogu backend, przy działającym MySQL):
-    pytest
-"""
+"""Testy działają na osobnej bazie i katalogu plików, odtwarzanych przed każdym testem."""
 import os
 import shutil
 import tempfile
@@ -15,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-# Ustawienia muszą być ustawione PRZED zaimportowaniem aplikacji
+# przed importem aplikacji (config czyta zmienne przy imporcie)
 KATALOG_TESTOWY = Path(tempfile.mkdtemp(prefix="katalog_testy_"))
 os.environ["DB_NAME"] = "katalog_modeli_3d_testy"
 os.environ["KATALOG_PLIKOW"] = str(KATALOG_TESTOWY)
@@ -32,7 +23,7 @@ PRZYKLADOWE_PLIKI = config.KATALOG_BACKENDU / "pliki"
 
 @pytest.fixture(autouse=True)
 def swieza_baza():
-    """Przed każdym testem: baza i pliki od nowa."""
+    """Świeża baza i pliki przykładowe dla każdego testu."""
     utworz_baze(os.environ["DB_NAME"])
     shutil.rmtree(KATALOG_TESTOWY, ignore_errors=True)
     shutil.copytree(PRZYKLADOWE_PLIKI, KATALOG_TESTOWY)

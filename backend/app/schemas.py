@@ -1,17 +1,8 @@
 """
-Schematy danych (Pydantic) - opis, jak muszą wyglądać dane przychodzące
-do serwera i co z niego wychodzi.
+Schematy Pydantic żądań i odpowiedzi.
 
-To jest PIERWSZA linia walidacji: FastAPI sprawdza dane, zanim dotkniemy
-bazy. Błędne dane kończą się odpowiedzią 422 z listą błędów po polsku
-(patrz walidacja.py). Zakresy liczb i długości tekstów są takie same jak
-ograniczenia CHECK i rozmiary kolumn w bazie - baza jest DRUGĄ linią.
-
-Konwencja dla zmian (PATCH):
-    pole nieprzesłane       -> bez zmian
-    pole wymagane = null    -> błąd 422 (np. nazwa nie może zniknąć)
-Dlatego w modelach "...Zmiana" pola wymagane mają typ np. str z domyślną
-wartością None - brak pola jest dozwolony, ale jawne null już nie.
+Schematy *Zmiana (PATCH): brak pola oznacza brak zmiany, jawne null
+dla pola wymaganego kończy się błędem 422.
 """
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -21,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class Schemat(BaseModel):
-    # usuwa spacje z początku i końca tekstów; odrzuca nieznane pola
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
@@ -29,9 +19,7 @@ WZORZEC_EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 WZORZEC_LOGINU = r"^[a-z0-9._-]+$"
 
 
-# ---------------------------------------------------------------------------
-#  Logowanie i użytkownicy
-# ---------------------------------------------------------------------------
+# Logowanie i użytkownicy
 
 class UzytkownikInfo(BaseModel):
     id: int
@@ -72,9 +60,7 @@ class UzytkownikZmiana(Schemat):
     is_active: bool = None
 
 
-# ---------------------------------------------------------------------------
-#  Słowniki: kategoria, materiał, drukarka, marka
-# ---------------------------------------------------------------------------
+# Słowniki
 
 class KategoriaNowa(Schemat):
     nazwa: str = Field(min_length=1, max_length=80)
@@ -118,9 +104,7 @@ class MarkaZmiana(Schemat):
     is_active: bool = None
 
 
-# ---------------------------------------------------------------------------
-#  Pojazdy: model i generacja
-# ---------------------------------------------------------------------------
+# Pojazdy
 
 class ModelPojazduNowy(Schemat):
     marka_id: int = Field(gt=0)
@@ -138,7 +122,7 @@ class GeneracjaNowa(Schemat):
     oznaczenie: str = Field(min_length=1, max_length=30, examples=["V"])
     rok_od: int = Field(ge=1900, le=2100, examples=[2003])
     rok_do: Optional[int] = Field(None, ge=1900, le=2100, examples=[2008],
-                                  description="Puste, jeśli model jest nadal produkowany")
+                                  description="Puste - generacja produkowana nadal")
 
     @model_validator(mode="after")
     def sprawdz_lata(self):
@@ -154,9 +138,7 @@ class GeneracjaZmiana(Schemat):
     is_active: bool = None
 
 
-# ---------------------------------------------------------------------------
-#  Katalog części
-# ---------------------------------------------------------------------------
+# Katalog części
 
 class CzescZmiana(Schemat):
     nazwa: str = Field(None, min_length=1, max_length=150)
@@ -174,11 +156,11 @@ class PojazdyCzesci(Schemat):
     def bez_powtorzen(cls, wartosc: list[int]) -> list[int]:
         if any(g <= 0 for g in wartosc):
             raise ValueError("Id generacji musi być większe od zera.")
-        return list(dict.fromkeys(wartosc))   # usuwa powtórzenia, zachowuje kolejność
+        return list(dict.fromkeys(wartosc))
 
 
 class ZaleceniaDruku(Schemat):
-    """Ustawienia druku - zakresy jak w ograniczeniach CHECK tabeli profil_druku."""
+    """Zakresy zgodne z ograniczeniami CHECK tabeli profil_druku."""
     temp_dyszy: int = Field(ge=150, le=350, description="°C", examples=[240])
     temp_stolu: int = Field(ge=0, le=150, description="°C", examples=[80])
     wysokosc_warstwy: Decimal = Field(ge=Decimal("0.05"), le=Decimal("1.00"), decimal_places=2,
@@ -189,13 +171,10 @@ class ZaleceniaDruku(Schemat):
 
 
 class ZaleceniaDrukuZMaterialem(ZaleceniaDruku):
-    """To samo + materiał; używane przy dodawaniu nowego modelu."""
     material_id: int = Field(gt=0)
 
 
-# ---------------------------------------------------------------------------
-#  Wydruki i weryfikacja
-# ---------------------------------------------------------------------------
+# Wydruki i weryfikacja
 
 class WydrukNowy(Schemat):
     wersja_pliku_id: int = Field(gt=0)
@@ -210,7 +189,7 @@ class WydrukNowy(Schemat):
     def nie_z_przyszlosci(cls, wartosc: Optional[datetime]) -> Optional[datetime]:
         if wartosc is None:
             return None
-        if wartosc.tzinfo is not None:           # data ze strefą czasową -> czas lokalny
+        if wartosc.tzinfo is not None:
             wartosc = wartosc.astimezone().replace(tzinfo=None)
         if wartosc > datetime.now() + timedelta(minutes=5):
             raise ValueError("Data wydruku nie może być z przyszłości.")
@@ -226,16 +205,14 @@ class WeryfikacjaNowa(Schemat):
     uwagi: Optional[str] = Field(None, max_length=1000, examples=["Pasuje bez poprawek"])
 
 
-# ---------------------------------------------------------------------------
-#  Odpowiedzi (pokazywane w dokumentacji Swagger)
-# ---------------------------------------------------------------------------
+# Odpowiedzi
 
 class Komunikat(BaseModel):
     komunikat: str
 
 
 class Blad(BaseModel):
-    detail: str = Field(examples=["Opis błędu po polsku"])
+    detail: str = Field(examples=["Opis błędu"])
 
 
 class PozycjaKatalogu(BaseModel):

@@ -1,13 +1,9 @@
-"""Wyszukiwanie (operacja 1), szczegóły, dodawanie części (transakcja), pojazdy, zalecenia."""
+"""Wyszukiwanie, szczegóły i dodawanie części, pojazdy, zalecenia druku."""
 import json
 
 from app import config
 from testy.pomocnicze import PLIK_STL
 
-
-# ---------------------------------------------------------------------------
-#  Operacja 1: wyszukiwanie
-# ---------------------------------------------------------------------------
 
 def test_wyszukiwanie_dla_golfa_v(klient, operator):
     odp = klient.get("/czesci", params={"generacja_id": 1}, headers=operator)
@@ -57,10 +53,6 @@ def test_szczegoly_czesci(klient, operator):
     assert klient.get("/czesci/999", headers=operator).status_code == 404
 
 
-# ---------------------------------------------------------------------------
-#  Dodanie modelu - transakcja na 4 tabelach
-# ---------------------------------------------------------------------------
-
 ZALECENIA = [{"material_id": 2, "temp_dyszy": 240, "temp_stolu": 80,
               "wysokosc_warstwy": 0.2, "wypelnienie": 40, "nawiew": 50}]
 
@@ -83,7 +75,6 @@ def test_dodanie_modelu_zapisuje_wszystkie_tabele(klient, projektant):
     assert czesc["aktualna_wersja"]["numer_wersji"] == 1
     assert len(czesc["pojazdy"]) == 2
     assert czesc["zalecenia_druku"][0]["material"] == "PETG"
-    # plik da się pobrać
     plik = klient.get(f"/czesci/{czesc['id']}/plik", headers=projektant)
     assert plik.status_code == 200 and plik.content == PLIK_STL
 
@@ -91,11 +82,11 @@ def test_dodanie_modelu_zapisuje_wszystkie_tabele(klient, projektant):
 def test_blad_w_trakcie_transakcji_cofa_wszystko(klient, projektant, admin):
     przed = _liczba_czesci(klient, admin)
     pliki_przed = set(config.KATALOG_PLIKOW.rglob("*.*"))
-    # plik ma rozszerzenie .stl, ale w środku jest coś innego -> błąd PO dodaniu części
+    # błąd zawartości pliku pojawia się po wstawieniu części - transakcja musi ją wycofać
     odp = _dodaj(klient, projektant, plik=("zly.stl", b"to nie jest model 3d, tylko tekst"))
     assert odp.status_code == 422
-    assert _liczba_czesci(klient, admin) == przed                     # część wycofana (ROLLBACK)
-    assert set(config.KATALOG_PLIKOW.rglob("*.*")) == pliki_przed     # plik usunięty z dysku
+    assert _liczba_czesci(klient, admin) == przed
+    assert set(config.KATALOG_PLIKOW.rglob("*.*")) == pliki_przed
 
 
 def test_dodanie_modelu_walidacje(klient, projektant):
@@ -115,10 +106,6 @@ def test_operator_nie_moze_dodac_modelu(klient, operator):
     assert _dodaj(klient, operator).status_code == 403
 
 
-# ---------------------------------------------------------------------------
-#  Zmiana, dezaktywacja, pojazdy, zalecenia
-# ---------------------------------------------------------------------------
-
 def test_zmiana_i_dezaktywacja_czesci(klient, projektant, operator):
     odp = klient.patch("/czesci/4", json={"nazwa": "Osłona hamulca ręcznego"}, headers=projektant)
     assert odp.json()["nazwa"] == "Osłona hamulca ręcznego"
@@ -128,8 +115,8 @@ def test_zmiana_i_dezaktywacja_czesci(klient, projektant, operator):
 
     assert klient.delete("/czesci/4", headers=projektant).status_code == 200
     wyniki = klient.get("/czesci", params={"generacja_id": 1}, headers=operator).json()["wyniki"]
-    assert 4 not in {w["czesc_id"] for w in wyniki}                 # zniknęła z katalogu
-    assert klient.get("/czesci/4", headers=operator).status_code == 200   # ale jest w bazie
+    assert 4 not in {w["czesc_id"] for w in wyniki}
+    assert klient.get("/czesci/4", headers=operator).status_code == 200
 
 
 def test_ustawienie_pojazdow(klient, projektant):
@@ -137,7 +124,6 @@ def test_ustawienie_pojazdow(klient, projektant):
     assert odp.status_code == 200
     assert {p["generacja_id"] for p in odp.json()} == {1, 5}
     assert klient.put("/czesci/1/pojazdy", json={"generacje": [1, 999]}, headers=projektant).status_code == 404
-    # błąd nie zmienił listy
     assert len(klient.get("/czesci/1", headers=projektant).json()["pojazdy"]) == 2
 
 
@@ -146,7 +132,6 @@ def test_zalecenia_druku_dodanie_zmiana_walidacja(klient, projektant):
     odp = klient.put("/czesci/1/zalecenia/1", json=ustawienia, headers=projektant)
     assert odp.status_code == 200
     assert {z["material"] for z in odp.json()} == {"ASA", "PETG", "PLA"}
-    # drugi raz ten sam materiał = nadpisanie, nie duplikat
     odp = klient.put("/czesci/1/zalecenia/1", json={**ustawienia, "temp_dyszy": 215}, headers=projektant)
     assert next(z for z in odp.json() if z["material"] == "PLA")["temp_dyszy"] == 215
     assert klient.put("/czesci/1/zalecenia/1", json={**ustawienia, "temp_stolu": 200},

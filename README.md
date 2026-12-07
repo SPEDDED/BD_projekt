@@ -213,7 +213,7 @@ pytest
 | Objaw | Rozwiązanie |
 |---|---|
 | `503 Brak połączenia z bazą danych` | MySQL nie działa albo w `.env` jest złe hasło / port |
-| „MySQL nie działa na tym komputerze” | menu Start → *Usługi* → `MySQL80` → *Uruchom* (warto ustawić *Typ uruchomienia: Automatyczny*) |
+| „Brak połączenia z MySQL” przy `uruchom.bat` | menu Start → *Usługi* → `MySQL80` → *Uruchom* (warto ustawić *Typ uruchomienia: Automatyczny*) |
 | „running scripts is disabled” przy `activate` (tylko ręczne uruchomienie) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, potwierdzić; pliki `.bat` tego nie wymagają |
 | zmiana hasła do MySQL | usuń plik `backend\.env` i uruchom `uruchom.bat` – zapyta o hasło ponownie |
 | `python` nie jest rozpoznawany | zainstaluj Pythona z zaznaczonym *Add python.exe to PATH* |

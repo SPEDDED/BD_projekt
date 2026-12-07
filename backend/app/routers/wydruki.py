@@ -1,11 +1,4 @@
-"""
-Rejestr wydruków.
-
-| Metoda | Adres     | Kto                         | Co robi                              |
-|--------|-----------|-----------------------------|--------------------------------------|
-| POST   | /wydruki  | operator druku, projektant  | rejestracja wykonanego wydruku       |
-| GET    | /wydruki  | zalogowany                  | historia wydruków (z filtrami)       |
-"""
+"""Rejestr wydruków."""
 from datetime import date, datetime, timedelta
 from typing import Literal, Optional
 
@@ -38,10 +31,7 @@ def zarejestruj_wydruk(
     db=Depends(baza),
     uzytkownik=Depends(wymagaj_roli(OPERATOR, PROJEKTANT)),
 ):
-    """
-    Zapisuje wykonany wydruk. Operatorem jest zalogowany użytkownik.
-    Nie można użyć wycofanej wersji, materiału ani drukarki.
-    """
+    """Operatorem wydruku jest zalogowany użytkownik."""
     aktywny_lub_blad(db, "wersja_pliku", dane.wersja_pliku_id, "wersja pliku")
     aktywny_lub_blad(db, "material", dane.material_id, "materiał")
     aktywny_lub_blad(db, "drukarka", dane.drukarka_id, "drukarka")
@@ -89,7 +79,7 @@ def lista_wydrukow(
         warunki.append("wd.data_wydruku >= %s")
         parametry.append(od)
     if do:
-        warunki.append("wd.data_wydruku < %s")       # < następny dzień = cały dzień "do"
+        warunki.append("wd.data_wydruku < %s")
         parametry.append(do + timedelta(days=1))
     return wiele(
         db,

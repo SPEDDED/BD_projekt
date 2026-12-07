@@ -1,15 +1,4 @@
-"""
-Logowanie i uprawnienia.
-
-Jak to działa (w skrócie):
-1. Pracownik wysyła login i hasło na POST /auth/login.
-2. Serwer porównuje hasło ze skrótem zapisanym w bazie (bcrypt).
-3. Jeśli się zgadza, serwer wydaje token - podpisany "bilet" ważny 8 godzin.
-4. Przeglądarka dołącza token do każdego kolejnego zapytania
-   (nagłówek "Authorization: Bearer <token>").
-5. Przy każdym zapytaniu serwer sprawdza podpis tokenu, a potem w bazie,
-   czy konto jest nadal aktywne i jaką ma rolę.
-"""
+"""Hasła (bcrypt), tokeny JWT i kontrola ról."""
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -21,42 +10,32 @@ from fastapi.security import OAuth2PasswordBearer
 from app import config
 from app.database import baza, jeden
 
-# Nazwy ról - takie same jak w tabeli "rola"
+# Wartości z tabeli rola
 OPERATOR = "Operator druku"
 PROJEKTANT = "Projektant"
 ADMINISTRATOR = "Administrator"
 
-# Swagger pokaże przycisk "Authorize", który wysyła login i hasło na ten adres
 _schemat_tokenu = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
-# ---------------------------------------------------------------------------
-#  Hasła
-# ---------------------------------------------------------------------------
-
 def zakoduj_haslo(haslo: str) -> str:
-    """Zwraca skrót hasła (bcrypt). Z samego skrótu nie da się odczytać hasła."""
     return bcrypt.hashpw(haslo.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def sprawdz_haslo(haslo: str, skrot: str) -> bool:
     try:
         return bcrypt.checkpw(haslo.encode("utf-8"), skrot.encode("utf-8"))
-    except ValueError:   # uszkodzony skrót w bazie albo hasło dłuższe niż 72 bajty
+    except ValueError:  # uszkodzony skrót lub hasło > 72 bajty
         return False
 
-
-# ---------------------------------------------------------------------------
-#  Tokeny
-# ---------------------------------------------------------------------------
 
 def utworz_token(uzytkownik: dict) -> str:
     teraz = datetime.now(timezone.utc)
     dane = {
-        "sub": str(uzytkownik["id"]),   # kogo dotyczy token
+        "sub": str(uzytkownik["id"]),
         "rola": uzytkownik["rola"],
-        "iat": teraz,                    # kiedy wydany
-        "exp": teraz + timedelta(minutes=config.TOKEN_WAZNOSC_MINUT),  # do kiedy ważny
+        "iat": teraz,
+        "exp": teraz + timedelta(minutes=config.TOKEN_WAZNOSC_MINUT),
     }
     return jwt.encode(dane, config.SECRET_KEY, algorithm="HS256")
 
@@ -65,14 +44,11 @@ def aktualny_uzytkownik(
     token: Optional[str] = Depends(_schemat_tokenu),
     db=Depends(baza),
 ) -> dict:
-    """
-    Zależność FastAPI: zwraca zalogowanego użytkownika albo błąd 401.
-    Endpoint, który jej używa, jest dostępny tylko po zalogowaniu.
-    """
+    """Zalogowany użytkownik; konto sprawdzane w bazie przy każdym żądaniu."""
     if not token:
         raise HTTPException(
             status_code=401,
-            detail="Brak tokenu. Zaloguj się (w Swaggerze: przycisk Authorize).",
+            detail="Brak tokenu. Zaloguj się.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
@@ -105,12 +81,7 @@ def aktualny_uzytkownik(
 
 
 def wymagaj_roli(*role: str):
-    """
-    Zwraca zależność, która wpuszcza tylko podane role.
-    Administrator ma dostęp do wszystkiego.
-
-    Użycie:  uzytkownik = Depends(wymagaj_roli(PROJEKTANT))
-    """
+    """Dostęp tylko dla podanych ról; administrator ma dostęp zawsze."""
     dozwolone = set(role) | {ADMINISTRATOR}
 
     def sprawdz(uzytkownik: dict = Depends(aktualny_uzytkownik)) -> dict:

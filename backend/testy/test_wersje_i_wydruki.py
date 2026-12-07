@@ -1,10 +1,6 @@
-"""Nowa wersja (operacja 3, procedura), weryfikacja, wydruki, ranking (operacja 2)."""
+"""Wersje plików, weryfikacja, wydruki i zestawienia."""
 from testy.pomocnicze import PLIK_STL
 
-
-# ---------------------------------------------------------------------------
-#  Operacja 3: nowa wersja pliku - procedura dodaj_wersje_pliku
-# ---------------------------------------------------------------------------
 
 def test_nowa_wersja_staje_sie_aktualna(klient, projektant):
     odp = klient.post("/czesci/4/wersje", files={"plik": ("v2.stl", PLIK_STL)},
@@ -20,7 +16,7 @@ def test_bledny_plik_nie_zmienia_aktualnej_wersji(klient, projektant):
     assert klient.post("/czesci/4/wersje", files={"plik": ("v2.obj", PLIK_STL)},
                        headers=projektant).status_code == 422
     assert klient.post("/czesci/4/wersje", files={"plik": ("v2.3mf", PLIK_STL)},
-                       headers=projektant).status_code == 422   # w środku nie ma ZIP-a
+                       headers=projektant).status_code == 422
     historia = klient.get("/czesci/4/wersje", headers=projektant).json()
     assert [(w["numer_wersji"], w["czy_aktualna"]) for w in historia] == [(1, True)]
 
@@ -37,16 +33,12 @@ def test_pobranie_wybranej_wersji(klient, operator):
     assert klient.get("/wersje/999/plik", headers=operator).status_code == 404
 
 
-# ---------------------------------------------------------------------------
-#  Weryfikacja wersji
-# ---------------------------------------------------------------------------
-
 def test_weryfikacja_wersji(klient, operator):
     # wersja 10 (Pokrętło nawiewu) ma udane wydruki i nie jest zweryfikowana
     odp = klient.post("/wersje/10/weryfikacja", json={"uwagi": "Pasuje"}, headers=operator)
     assert odp.status_code == 201
     assert odp.json()["zweryfikowal"] == "Anna Nowak"
-    assert klient.post("/wersje/10/weryfikacja", headers=operator).status_code == 409   # drugi raz
+    assert klient.post("/wersje/10/weryfikacja", headers=operator).status_code == 409
 
 
 def test_weryfikacja_bez_udanego_wydruku(klient, operator):
@@ -54,10 +46,6 @@ def test_weryfikacja_bez_udanego_wydruku(klient, operator):
     assert klient.post("/wersje/11/weryfikacja", headers=operator).status_code == 400
     assert klient.post("/wersje/15/weryfikacja", headers=operator).status_code == 400
 
-
-# ---------------------------------------------------------------------------
-#  Wydruki
-# ---------------------------------------------------------------------------
 
 WYDRUK = {"wersja_pliku_id": 2, "material_id": 2, "drukarka_id": 1, "wynik": "udany"}
 
@@ -74,7 +62,7 @@ def test_walidacja_wydruku(klient, operator, admin):
     assert klient.post("/wydruki", json={**WYDRUK, "data_wydruku": "2099-01-01T10:00"},
                        headers=operator).status_code == 422
     assert klient.post("/wydruki", json={**WYDRUK, "drukarka_id": 99}, headers=operator).status_code == 404
-    klient.delete("/drukarki/3", headers=admin)    # wycofana drukarka
+    klient.delete("/drukarki/3", headers=admin)
     odp = klient.post("/wydruki", json={**WYDRUK, "drukarka_id": 3}, headers=operator)
     assert odp.status_code == 400 and "nieaktywnego" in odp.json()["detail"]
 
@@ -86,15 +74,11 @@ def test_historia_wydrukow_czesci(klient, operator):
                       headers=operator).status_code == 422
 
 
-# ---------------------------------------------------------------------------
-#  Operacja 2: ranking (GROUP BY + HAVING) i zestawienie katalogu
-# ---------------------------------------------------------------------------
-
 def test_ranking_wydrukow(klient, admin):
     odp = klient.get("/raporty/wydruki", params={"od": "2026-09-01", "do": "2026-10-31"}, headers=admin)
     assert odp.status_code == 200
     ranking = odp.json()
-    assert len(ranking) == 5                       # HAVING odrzucił części z < 3 wydrukami
+    assert len(ranking) == 5
     assert ranking[0] == {"czesc_id": 1, "czesc": "Klips tapicerki drzwi",
                           "wydruki": 8, "nieudane": 1, "procent_nieudanych": 12.5}
     assert klient.get("/raporty/wydruki", params={"od": "2026-10-31", "do": "2026-09-01"},
@@ -106,10 +90,6 @@ def test_zestawienie_katalogu(klient, operator):
     wg_marki = {w["marka"]: w["liczba_modeli"] for w in dane["wg_marki"]}
     assert wg_marki == {"Volkswagen": 7, "Skoda": 3, "BMW": 1, "Toyota": 1}
 
-
-# ---------------------------------------------------------------------------
-#  Sprawdzanie plików: binarny STL, 3MF, limit rozmiaru
-# ---------------------------------------------------------------------------
 
 def test_akceptowane_formaty_plikow(klient, projektant):
     import io
@@ -131,6 +111,6 @@ def test_akceptowane_formaty_plikow(klient, projektant):
 
 def test_za_duzy_plik(klient, projektant, monkeypatch):
     from app import config
-    monkeypatch.setattr(config, "MAKS_ROZMIAR_MODELU_MB", 0)    # na czas testu limit 0 MB
+    monkeypatch.setattr(config, "MAKS_ROZMIAR_MODELU_MB", 0)
     odp = klient.post("/czesci/4/wersje", files={"plik": ("v.stl", PLIK_STL)}, headers=projektant)
     assert odp.status_code == 413

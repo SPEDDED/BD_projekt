@@ -1,13 +1,4 @@
-"""
-Zamiana błędów walidacji (FastAPI / Pydantic) na komunikaty po polsku.
-
-Zamiast angielskiego "String should have at least 1 character" frontend
-dostaje np.:
-{
-  "detail": "Niepoprawne dane wejściowe.",
-  "bledy": [{"pole": "nazwa", "komunikat": "Tekst jest za krótki (minimum 1 znaków)."}]
-}
-"""
+"""Polskie komunikaty dla błędów walidacji Pydantic (odpowiedź 422)."""
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -46,7 +37,6 @@ TLUMACZENIA = {
     "dict_type": "Niepoprawny format danych.",
 }
 
-# Te części "adresu" pola nie są ciekawe dla użytkownika (body.nazwa -> nazwa)
 _POMIJANE = {"body", "query", "path", "form"}
 
 
@@ -54,7 +44,6 @@ def przetlumacz_blad(blad: dict) -> dict:
     typ = blad.get("type", "")
     kontekst = blad.get("ctx") or {}
     if typ == "value_error":
-        # nasze własne walidatory (ValueError) - komunikat już jest po polsku
         komunikat = str(blad.get("msg", "")).removeprefix("Value error, ")
     elif typ in TLUMACZENIA:
         try:

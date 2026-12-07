@@ -1,11 +1,4 @@
-"""
-Zestawienia.
-
-| Metoda | Adres             | Kto           | Co robi                                            |
-|--------|-------------------|---------------|----------------------------------------------------|
-| GET    | /raporty/wydruki  | administrator | ranking wydruków i % nieudanych (OPERACJA 2)       |
-| GET    | /raporty/katalog  | zalogowany    | liczba modeli wg marki i kategorii                 |
-"""
+"""Zestawienia."""
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -17,12 +10,8 @@ from app.security import ADMINISTRATOR, aktualny_uzytkownik, wymagaj_roli
 router = APIRouter(prefix="/raporty", tags=["Zestawienia"])
 
 
-# ===========================================================================
-#  OPERACJA 2: ranking wydruków (GROUP BY + HAVING)
-# ===========================================================================
-
 @router.get("/wydruki", response_model=list[PozycjaRankingu],
-            summary="Ranking wydruków i % nieudanych (operacja 2)")
+            summary="Ranking wydruków i % nieudanych")
 def ranking_wydrukow(
     od: date = Query(..., description="Początek okresu, RRRR-MM-DD", examples=["2026-09-01"]),
     do: date = Query(..., description="Koniec okresu (włącznie), RRRR-MM-DD", examples=["2026-10-31"]),
@@ -31,11 +20,7 @@ def ranking_wydrukow(
     db=Depends(baza),
     _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR)),
 ):
-    """
-    Kolejność działania zapytania:
-    **WHERE** odrzuca wydruki spoza okresu -> **GROUP BY** robi jedną grupę
-    na część -> **HAVING** odrzuca grupy z małą liczbą wydruków.
-    """
+    """Części z co najmniej `min_wydrukow` wydrukami w okresie, od najczęściej drukowanych."""
     if od > do:
         raise HTTPException(status_code=422, detail="Data 'od' nie może być późniejsza niż data 'do'.")
     return wiele(
@@ -61,19 +46,9 @@ def ranking_wydrukow(
     )
 
 
-# ===========================================================================
-#  Zawartość katalogu (wymaganie 07)
-# ===========================================================================
-
 @router.get("/katalog", summary="Liczba modeli wg marki i kategorii")
 def zestawienie_katalogu(db=Depends(baza), _uzytkownik=Depends(aktualny_uzytkownik)):
-    """
-    - **wg_marki** - liczby na kafelkach marek w katalogu,
-    - **wg_marki_i_kategorii** - szczegółowe zestawienie.
-
-    COUNT(DISTINCT c.id): część pasująca do kilku generacji tej samej
-    marki jest liczona tylko raz.
-    """
+    """Część pasująca do kilku generacji jednej marki jest liczona raz."""
     zlaczenia = """
         FROM czesc c
           JOIN kategoria       k  ON k.id  = c.kategoria_id

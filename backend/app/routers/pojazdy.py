@@ -1,19 +1,4 @@
-"""
-Pojazdy: modele i generacje (marki są w slowniki.py).
-
-Hierarchia: marka -> model -> generacja (np. Volkswagen -> Golf -> V 2003–2008).
-
-| Metoda | Adres              | Kto            | Co robi                                |
-|--------|--------------------|----------------|----------------------------------------|
-| GET    | /modele            | zalogowany     | lista modeli (filtr: marka_id)         |
-| POST   | /modele            | administrator  | dodanie modelu                         |
-| PATCH  | /modele/{id}       | administrator  | zmiana / przywrócenie                  |
-| DELETE | /modele/{id}       | administrator  | dezaktywacja                           |
-| GET    | /generacje         | zalogowany     | lista generacji (filtr: model, marka)  |
-| POST   | /generacje         | administrator  | dodanie generacji                      |
-| PATCH  | /generacje/{id}    | administrator  | zmiana / przywrócenie                  |
-| DELETE | /generacje/{id}    | administrator  | dezaktywacja                           |
-"""
+"""Modele i generacje pojazdów."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -43,16 +28,12 @@ _ZAPYTANIE_GENERACJI = """
 """
 
 
-# ===========================================================================
-#  Modele pojazdów
-# ===========================================================================
-
 @router.get("/modele", summary="Lista modeli pojazdów")
 def lista_modeli(
     marka_id: Optional[int] = Query(None, gt=0),
     tylko_aktywne: bool = Query(True),
     db=Depends(baza),
-    _u=Depends(aktualny_uzytkownik),
+    _uzytkownik=Depends(aktualny_uzytkownik),
 ):
     warunki, parametry = [], []
     if marka_id:
@@ -65,7 +46,7 @@ def lista_modeli(
 
 
 @router.post("/modele", status_code=201, summary="Dodanie modelu pojazdu")
-def dodaj_model(dane: ModelPojazduNowy, db=Depends(baza), _u=Depends(wymagaj_roli(ADMINISTRATOR))):
+def dodaj_model(dane: ModelPojazduNowy, db=Depends(baza), _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
     aktywny_lub_blad(db, "marka", dane.marka_id, "marka")
     nowe_id = wstaw(db, "INSERT INTO model_pojazdu (marka_id, nazwa) VALUES (%s, %s)",
                     (dane.marka_id, dane.nazwa))
@@ -75,7 +56,7 @@ def dodaj_model(dane: ModelPojazduNowy, db=Depends(baza), _u=Depends(wymagaj_rol
 
 @router.patch("/modele/{model_id}", summary="Zmiana modelu pojazdu")
 def zmien_model(model_id: int, dane: ModelPojazduZmiana, db=Depends(baza),
-                _u=Depends(wymagaj_roli(ADMINISTRATOR))):
+                _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
     pobierz_lub_404(db, "model_pojazdu", model_id, "model pojazdu")
     zmiany = dane.model_dump(exclude_unset=True)
     if "marka_id" in zmiany:
@@ -86,16 +67,12 @@ def zmien_model(model_id: int, dane: ModelPojazduZmiana, db=Depends(baza),
 
 
 @router.delete("/modele/{model_id}", response_model=Komunikat, summary="Dezaktywacja modelu pojazdu")
-def dezaktywuj_model(model_id: int, db=Depends(baza), _u=Depends(wymagaj_roli(ADMINISTRATOR))):
+def dezaktywuj_model(model_id: int, db=Depends(baza), _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
     pobierz_lub_404(db, "model_pojazdu", model_id, "model pojazdu")
     wykonaj(db, "UPDATE model_pojazdu SET is_active = FALSE WHERE id = %s", (model_id,))
     db.commit()
     return {"komunikat": f"Dezaktywowano: model pojazdu o id {model_id}."}
 
-
-# ===========================================================================
-#  Generacje
-# ===========================================================================
 
 @router.get("/generacje", summary="Lista generacji")
 def lista_generacji(
@@ -103,7 +80,7 @@ def lista_generacji(
     marka_id: Optional[int] = Query(None, gt=0),
     tylko_aktywne: bool = Query(True),
     db=Depends(baza),
-    _u=Depends(aktualny_uzytkownik),
+    _uzytkownik=Depends(aktualny_uzytkownik),
 ):
     warunki, parametry = [], []
     if model_pojazdu_id:
@@ -119,7 +96,7 @@ def lista_generacji(
 
 
 @router.post("/generacje", status_code=201, summary="Dodanie generacji")
-def dodaj_generacje(dane: GeneracjaNowa, db=Depends(baza), _u=Depends(wymagaj_roli(ADMINISTRATOR))):
+def dodaj_generacje(dane: GeneracjaNowa, db=Depends(baza), _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
     aktywny_lub_blad(db, "model_pojazdu", dane.model_pojazdu_id, "model pojazdu")
     nowe_id = wstaw(
         db,
@@ -132,11 +109,8 @@ def dodaj_generacje(dane: GeneracjaNowa, db=Depends(baza), _u=Depends(wymagaj_ro
 
 @router.patch("/generacje/{generacja_id}", summary="Zmiana generacji")
 def zmien_generacje(generacja_id: int, dane: GeneracjaZmiana, db=Depends(baza),
-                    _u=Depends(wymagaj_roli(ADMINISTRATOR))):
-    """
-    Zgodność lat (rok_do >= rok_od) przy zmianie tylko jednego z nich
-    sprawdza baza (ograniczenie chk_generacja_lata).
-    """
+                    _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
+    # przy zmianie jednego z lat zgodność rok_od/rok_do sprawdza ograniczenie chk_generacja_lata
     pobierz_lub_404(db, "generacja", generacja_id, "generacja")
     zaktualizuj(db, "generacja", generacja_id, dane.model_dump(exclude_unset=True))
     db.commit()
@@ -144,7 +118,7 @@ def zmien_generacje(generacja_id: int, dane: GeneracjaZmiana, db=Depends(baza),
 
 
 @router.delete("/generacje/{generacja_id}", response_model=Komunikat, summary="Dezaktywacja generacji")
-def dezaktywuj_generacje(generacja_id: int, db=Depends(baza), _u=Depends(wymagaj_roli(ADMINISTRATOR))):
+def dezaktywuj_generacje(generacja_id: int, db=Depends(baza), _uzytkownik=Depends(wymagaj_roli(ADMINISTRATOR))):
     pobierz_lub_404(db, "generacja", generacja_id, "generacja")
     wykonaj(db, "UPDATE generacja SET is_active = FALSE WHERE id = %s", (generacja_id,))
     db.commit()

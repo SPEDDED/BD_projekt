@@ -1,14 +1,7 @@
 """
-Tworzy bazę danych od zera: uruchamia sql/01_struktura.sql
-i sql/02_dane_przykladowe.sql.
+Tworzy bazę od nowa ze skryptów sql/ (istniejąca baza DB_NAME jest usuwana).
 
-Uruchomienie (w katalogu backend):
     python -m narzedzia.utworz_baze
-
-UWAGA: skrypt usuwa istniejącą bazę o nazwie z pliku .env (DB_NAME)
-i tworzy ją od nowa z przykładowymi danymi.
-
-To samo można zrobić ręcznie w MySQL Workbench (File -> Open SQL Script).
 """
 import sys
 
@@ -21,13 +14,12 @@ SKRYPTY = [
     config.KATALOG_BACKENDU / "sql" / "02_dane_przykladowe.sql",
 ]
 
-# Nazwa bazy wpisana w skryptach SQL; podmieniamy ją na DB_NAME z .env,
-# żeby testy mogły działać na osobnej bazie i nie ruszać danych do prezentacji.
+# podmieniana na docelową nazwę (testy używają osobnej bazy)
 NAZWA_W_SKRYPTACH = "katalog_modeli_3d"
 
 
 def usun_komentarz(linia: str) -> str:
-    """Usuwa komentarz "-- ..." z końca linii (ale nie wewnątrz tekstu w '...')."""
+    """Obcina komentarz `--` z końca linii (poza literałami tekstowymi)."""
     w_cudzyslowie = False
     for i, znak in enumerate(linia):
         if znak == "'":
@@ -38,14 +30,7 @@ def usun_komentarz(linia: str) -> str:
 
 
 def podziel_na_polecenia(tekst: str) -> list[str]:
-    """
-    Dzieli skrypt SQL na pojedyncze polecenia.
-
-    Workbench rozumie polecenie DELIMITER (zmiana znaku końca polecenia,
-    potrzebna przy procedurach), ale biblioteka pymysql już nie - dlatego
-    robimy to sami: domyślnie polecenia kończą się ";", po "DELIMITER //"
-    kończą się "//".
-    """
+    """Dzieli skrypt na polecenia z obsługą DELIMITER (niedostępnego w pymysql)."""
     polecenia = []
     bufor = []
     separator = ";"
@@ -88,11 +73,10 @@ def utworz_baze(nazwa_bazy: str = config.DB_NAME) -> None:
 
 
 if __name__ == "__main__":
-    print(f"Tworzę bazę '{config.DB_NAME}' na {config.DB_HOST}:{config.DB_PORT} ...")
+    print(f"Tworzenie bazy {config.DB_NAME} ({config.DB_HOST}:{config.DB_PORT})...")
     try:
         utworz_baze()
     except pymysql.err.OperationalError as blad:
-        print("Nie udało się połączyć z MySQL. Sprawdź dane w pliku .env.")
-        print("Szczegóły:", blad)
+        print(f"Błąd połączenia z MySQL: {blad}", file=sys.stderr)
         sys.exit(1)
-    print("Gotowe: tabele, widok, procedura i przykładowe dane są w bazie.")
+    print("Baza utworzona.")
